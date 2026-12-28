@@ -1,0 +1,11 @@
+{
+ "depth_l1_cm": 11.200142477604526,
+ "hole_95_mean_pct": 5.245450753227856,
+ "n_eval_frames": 108,
+ "depth_l1_cm_fixed": 11.387291417590209,
+ "hole_95_mean_pct_fixed": 5.2892378735594,
+ "n_eval_frames_fixed": 119,
+ "interval": 5,
+ "N_final": 14588,
+ "peak_vram_main_GB": 0.67847424
+}

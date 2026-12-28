@@ -1,0 +1,24 @@
+{
+ "total_s": 1544.4170000000001,
+ "n_frames": 592,
+ "n_kf": 105,
+ "frame_offset": 0,
+ "ms_track_mean": 628.8351750964064,
+ "ms_track_median": 617.5749829999404,
+ "n_tracked": 591,
+ "max_orth_dev": 0.0006201170873115087,
+ "max_abs_det_minus_1": 0.0005356934244705736,
+ "repro": {
+  "seed": 0,
+  "range": null,
+  "method": "v6_adc",
+  "frame_offset": 0,
+  "n_frames": 592
+ },
+ "loop_wall_s": 1544.3105421449982,
+ "loop_excluded_s": 2.0300964490088518,
+ "total_runtime_s": 1542.2804456959893,
+ "loop_eval_ate_s": 1.9808692800070276,
+ "loop_save_gaussians_s": 0.04922716900182422,
+ "gpu_name": "NVIDIA L4"
+}

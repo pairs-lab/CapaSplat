@@ -1,0 +1,134 @@
+\begin{table*}[t]
+\centering
+\small
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{@{}ll|rrrrrr|r@{}}
+\toprule
+Method & Metric & \texttt{0000} & \texttt{0059} & \texttt{0106} & \texttt{0169} & \texttt{0181} & \texttt{0207} & Avg. \\
+\midrule
+\multirow{5}{*}{MonoGS~\cite{matsuki2024gaussian}} & ATE (cm)$\downarrow$ & \underline{17.97} & 11.64 & 9.37 & 13.30 & \underline{15.42} & \underline{8.03} & \underline{12.62} \\
+ & PSNR (dB)$\uparrow$ & 23.65 & \underline{22.39} & 23.95 & 25.96 & \textbf{26.19} & \textbf{27.12} & \underline{24.87} \\
+ & SSIM$\uparrow$ & 0.795 & 0.804 & 0.854 & 0.834 & \underline{0.884} & \textbf{0.860} & \underline{0.839} \\
+ & LPIPS$\downarrow$ & \underline{0.404} & 0.331 & 0.293 & 0.334 & \underline{0.328} & \textbf{0.307} & \underline{0.333} \\
+ & \#G (k)$\downarrow$ & 66.4 & 89.5 & 53.9 & 46.0 & 34.8 & 79.4 & 61.7 \\
+\midrule
+\multirow{5}{*}{+ LightGaussian~\cite{fan2024lightgaussian}} & ATE (cm)$\downarrow$ & 20.21 & \underline{7.88} & 8.87 & \underline{11.37} & 39.18 & \textbf{7.74} & 15.87 \\
+ & PSNR (dB)$\uparrow$ & \underline{23.68} & 22.33 & 24.22 & \underline{26.55} & 25.27 & 25.75 & 24.63 \\
+ & SSIM$\uparrow$ & 0.793 & \underline{0.808} & \underline{0.864} & \underline{0.844} & 0.873 & 0.840 & 0.837 \\
+ & LPIPS$\downarrow$ & 0.414 & \underline{0.330} & \underline{0.275} & \underline{0.297} & 0.353 & 0.356 & 0.337 \\
+ & \#G (k)$\downarrow$ & 29.1 & \textbf{28.5} & 28.3 & \underline{29.2} & 28.6 & \underline{28.9} & \underline{28.8} \\
+\midrule
+\multirow{5}{*}{+ PUP 3D-GS~\cite{hanson2025pup}} & ATE (cm)$\downarrow$ & \textbf{17.58} & 20.24 & \textbf{8.28} & 13.40 & 23.71 & 11.42 & 15.77 \\
+ & PSNR (dB)$\uparrow$ & 23.61 & 20.75 & \underline{24.24} & 26.19 & 25.25 & 26.11 & 24.36 \\
+ & SSIM$\uparrow$ & \underline{0.796} & 0.769 & 0.860 & 0.841 & 0.870 & \underline{0.849} & 0.831 \\
+ & LPIPS$\downarrow$ & 0.412 & 0.399 & 0.287 & 0.308 & 0.345 & 0.347 & 0.350 \\
+ & \#G (k)$\downarrow$ & \textbf{28.5} & \underline{28.7} & \textbf{27.6} & \textbf{28.3} & \underline{28.3} & 29.0 & \textbf{28.4} \\
+\midrule
+\multirow{5}{*}{\textbf{+ CapaSplat (Ours)}} & ATE (cm)$\downarrow$ & 24.57 & \textbf{5.75} & \underline{8.78} & \textbf{9.95} & \textbf{12.46} & 9.06 & \textbf{11.76} \\
+ & PSNR (dB)$\uparrow$ & \textbf{23.95} & \textbf{23.39} & \textbf{25.40} & \textbf{26.96} & \underline{26.03} & \underline{26.25} & \textbf{25.33} \\
+ & SSIM$\uparrow$ & \textbf{0.799} & \textbf{0.826} & \textbf{0.878} & \textbf{0.850} & \textbf{0.885} & 0.846 & \textbf{0.847} \\
+ & LPIPS$\downarrow$ & \textbf{0.400} & \textbf{0.290} & \textbf{0.253} & \textbf{0.288} & \textbf{0.308} & \underline{0.341} & \textbf{0.313} \\
+ & \#G (k)$\downarrow$ & \underline{28.9} & \underline{28.7} & \underline{28.0} & \textbf{28.3} & \textbf{27.7} & \textbf{28.7} & \textbf{28.4} \\
+\bottomrule
+\end{tabular}
+\caption{Comparison on ScanNet with MonoGS as the backbone. All pruning methods share the same capacity of 30k Gaussians. ATE is the RMSE over keyframes; \#G is the final number of Gaussians in thousands. Rendering metrics are computed after map refinement on every fifth frame. Best results are in bold and second-best results are underlined.}
+\label{tab:scannet}
+\end{table*}
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}ll|rrr|r@{}}
+\toprule
+Method & Metric & fr1/desk & fr2/xyz & fr3/office & Avg. \\
+\midrule
+\multirow{5}{*}{MonoGS} & ATE (cm)$\downarrow$ & 1.50 & 1.16 & 2.20 & 1.62 \\
+ & PSNR (dB)$\uparrow$ & \underline{23.69} & \textbf{24.99} & \underline{24.50} & \textbf{24.39} \\
+ & SSIM$\uparrow$ & \underline{0.785} & \textbf{0.800} & \underline{0.827} & \textbf{0.804} \\
+ & LPIPS$\downarrow$ & \textbf{0.248} & 0.218 & \textbf{0.232} & \textbf{0.233} \\
+ & \#G (k)$\downarrow$ & 31.1 & 28.3 & 32.0 & 30.5 \\
+\midrule
+\multirow{5}{*}{\shortstack[l]{+ Light-\\ Gaussian}} & ATE (cm)$\downarrow$ & \textbf{1.34} & \underline{1.13} & \textbf{1.94} & \textbf{1.47} \\
+ & PSNR (dB)$\uparrow$ & 23.64 & 24.46 & 23.24 & 23.78 \\
+ & SSIM$\uparrow$ & 0.783 & 0.796 & 0.807 & 0.795 \\
+ & LPIPS$\downarrow$ & 0.262 & \underline{0.215} & 0.277 & 0.251 \\
+ & \#G (k)$\downarrow$ & \underline{14.7} & \underline{12.7} & \underline{14.7} & \underline{14.0} \\
+\midrule
+\multirow{5}{*}{\shortstack[l]{+ PUP\\ 3D-GS}} & ATE (cm)$\downarrow$ & 1.48 & \underline{1.13} & \underline{2.05} & \underline{1.55} \\
+ & PSNR (dB)$\uparrow$ & 23.52 & \underline{24.70} & 22.73 & 23.65 \\
+ & SSIM$\uparrow$ & 0.778 & \underline{0.797} & 0.798 & 0.791 \\
+ & LPIPS$\downarrow$ & 0.274 & \textbf{0.213} & 0.298 & 0.262 \\
+ & \#G (k)$\downarrow$ & \textbf{14.6} & 13.0 & 15.3 & 14.3 \\
+\midrule
+\multirow{5}{*}{\textbf{+ Ours}} & ATE (cm)$\downarrow$ & \underline{1.46} & \textbf{1.06} & 2.13 & \underline{1.55} \\
+ & PSNR (dB)$\uparrow$ & \textbf{23.80} & 24.13 & \textbf{24.58} & \underline{24.17} \\
+ & SSIM$\uparrow$ & \textbf{0.786} & 0.793 & \textbf{0.831} & \underline{0.803} \\
+ & LPIPS$\downarrow$ & \underline{0.258} & 0.219 & \underline{0.239} & \underline{0.239} \\
+ & \#G (k)$\downarrow$ & \underline{14.7} & \textbf{11.4} & \textbf{14.5} & \textbf{13.6} \\
+\bottomrule
+\end{tabular}
+\caption{Comparison on TUM RGB-D with MonoGS as the backbone. All pruning methods share the same capacity of 16k Gaussians, which is almost never reached on \texttt{fr2/xyz}. Metrics and marks follow Table~\ref{tab:scannet}.}
+\label{tab:tum}
+\end{table}
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}l|rrrrr@{}}
+\toprule
+Method & \#G$\downarrow$ & Map$\downarrow$ & VRAM$\downarrow$ & FPS$\uparrow$ & Time$\downarrow$ \\
+ & (k) & (MB) & (GB) & & (min) \\
+\midrule
+\multicolumn{6}{@{}l}{\textit{TUM RGB-D, average of \texttt{fr2/xyz} and \texttt{fr3/office}}} \\
+MonoGS & 30.1 & 2.05 & 0.63 & 2.06 & 57.7 \\
++ LightGaussian & 13.7 & 0.93 & 0.40 & 2.10 & 53.9 \\
+\textbf{+ Ours} & \textbf{13.0} & \textbf{0.88} & \textbf{0.39} & \textbf{2.13} & \textbf{52.1} \\
+\midrule
+\multicolumn{6}{@{}l}{\textit{ScanNet \texttt{0000}, the longest sequence (5578 frames)}} \\
+MonoGS & 66.4 & 4.52 & 1.74 & 2.72 & 101.9 \\
++ LightGaussian & 29.1 & 1.98 & \textbf{0.70} & \textbf{3.01} & 94.6 \\
+\textbf{+ Ours} & \textbf{28.9} & \textbf{1.96} & 0.73 & \textbf{3.01} & \textbf{92.0} \\
+\bottomrule
+\end{tabular}
+\caption{Memory and speed. VRAM is the peak memory of the mapping process, which holds the Gaussian map. FPS is the tracking rate, and Time covers the whole SLAM run without map refinement. Each block uses one GPU type with one job at a time: an NVIDIA L4 for TUM RGB-D and an RTX 2000 Ada for ScanNet.}
+\label{tab:efficiency}
+\end{table}
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}ccccc|rrrrr@{}}
+\toprule
+Cap & DC & $V$ & $A$ & $R$ & \#G (k) & ATE$\downarrow$ & PSNR$\uparrow$ & SSIM$\uparrow$ & LPIPS$\downarrow$ \\
+\midrule
+\multicolumn{5}{@{}l|}{MonoGS} & 31.1 & 1.50 & 18.94 & 0.713 & 0.323 \\
+\midrule
+\checkmark &  &  &  &  & 16.0 & 1.44 & 18.94 & \textbf{0.714} & 0.329 \\
+\checkmark & \checkmark &  &  &  & 14.4 & \textbf{1.41} & 18.83 & 0.710 & 0.330 \\
+\checkmark & \checkmark & \checkmark &  &  & 9.3 & 1.43 & 18.40 & 0.692 & 0.371 \\
+\checkmark & \checkmark & \checkmark & \checkmark &  & 14.8 & 1.45 & 19.04 & 0.710 & 0.328 \\
+\checkmark & \checkmark & \checkmark & \checkmark & \checkmark & 14.7 & 1.46 & \textbf{19.19} & \textbf{0.714} & \textbf{0.320} \\
+\bottomrule
+\end{tabular}
+\caption{Ablation on \texttt{fr1/desk}, measured on the online map before refinement. Each row adds one component. Cap: capacity of 16k Gaussians, enforced by removing the lowest opacities; DC: density control adapted to the sliding window; $V$: removal by value instead of opacity; $A$: archive of past views; $R$: in-place recycling. The last row is the full method. ATE is in cm and PSNR in dB.}
+\label{tab:ablation}
+\end{table}
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}l|rrrrr@{}}
+\toprule
+Method & \#G (k)$\downarrow$ & ATE$\downarrow$ & PSNR$\uparrow$ & MS-SSIM$\uparrow$ & LPIPS$\downarrow$ \\
+\midrule
+SplaTAM & 1845 & 5.03 & \textbf{20.88} & \textbf{0.814} & \textbf{0.251} \\
+\textbf{+ Ours} & \textbf{848} & \textbf{4.86} & 20.85 & \textbf{0.814} & 0.257 \\
+\bottomrule
+\end{tabular}
+\caption{CapaSplat on SplaTAM, averaged over \texttt{fr1/desk}, \texttt{fr3/office}, \texttt{0059}, and \texttt{0207}. The capacity is 500k Gaussians on TUM RGB-D and 1200k on ScanNet. ATE is the RMSE over all frames in cm, and PSNR is in dB.}
+\label{tab:splatam}
+\end{table}

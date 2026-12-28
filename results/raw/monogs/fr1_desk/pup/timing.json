@@ -1,0 +1,24 @@
+{
+ "total_s": 2686.1330000000003,
+ "n_frames": 592,
+ "n_kf": 105,
+ "frame_offset": 0,
+ "ms_track_mean": 946.681870157364,
+ "ms_track_median": 931.8096810002316,
+ "n_tracked": 591,
+ "max_orth_dev": 0.00061467646529347,
+ "max_abs_det_minus_1": 0.0005317697334707994,
+ "repro": {
+  "seed": 0,
+  "range": null,
+  "method": "v6_adc",
+  "frame_offset": 0,
+  "n_frames": 592
+ },
+ "loop_wall_s": 2686.0819203909996,
+ "loop_excluded_s": 2.6424663520028844,
+ "total_runtime_s": 2683.4394540389967,
+ "loop_eval_ate_s": 2.596798981003303,
+ "loop_save_gaussians_s": 0.04566737099958118,
+ "gpu_name": "NVIDIA GeForce RTX 3050 Ti Laptop GPU"
+}

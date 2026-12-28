@@ -1,0 +1,49 @@
+tables,backbone,scene,method,capacity,raw,source_run,source_commit,gpu,refined_separately
+tum ablation,MonoGS,fr1_desk,base,,raw/monogs/fr1_desk/base/,MonoGS-PW2/reports/gs-20261207-0231/raw/batch/fr1_desk__b0__s0/run,a3dc06a,NVIDIA L4,yes
+tum efficiency,MonoGS,fr2_xyz,base,,raw/monogs/fr2_xyz/base/,MonoGS-PW2/reports/gs-20261123-1903/raw/batch/fr2_xyz__base__s0/run,6dacb86,L4,yes
+tum efficiency,MonoGS,fr3_office,base,,raw/monogs/fr3_office/base/,MonoGS-PW2/reports/gs-20261207-0231/raw/batch/fr3_office__b0__s0/run,a3dc06a,NVIDIA L4,yes
+scannet efficiency,MonoGS,scene0000_00,base,,raw/monogs/scene0000_00/base/,MonoGS-PW2-ve/reports/sn_from_ada/scene0000_00__b0__s0/run,f034edf,NVIDIA RTX 2000 Ada Generation,yes
+scannet,MonoGS,scene0059_00,base,,raw/monogs/scene0059_00/base/,MonoGS-PW2/reports/gs-20261127-1827/raw/batch/scene0059_00__B0_paper__s0/run,ff8e9b5,L4,no
+scannet,MonoGS,scene0106_00,base,,raw/monogs/scene0106_00/base/,MonoGS-PW2/reports/gs-20261127-1442/raw/batch/scene0106_00__B0_paper__s0/run,e95a2f4,L4,no
+scannet,MonoGS,scene0169_00,base,,raw/monogs/scene0169_00/base/,MonoGS-PW2/reports/gs-20261127-1827/raw/batch/scene0169_00__B0_paper__s0/run,ff8e9b5,L4,no
+scannet,MonoGS,scene0181_00,base,,raw/monogs/scene0181_00/base/,MonoGS-PW2/reports/gs-20261127-1827/raw/batch/scene0181_00__B0_paper__s0/run,ff8e9b5,L4,no
+scannet,MonoGS,scene0207_00,base,,raw/monogs/scene0207_00/base/,MonoGS-PW2/reports/gs-20261127-1827/raw/batch/scene0207_00__B0_paper__s0/run,ff8e9b5,L4,no
+tum,MonoGS,fr1_desk,lightgaussian,16000,raw/monogs/fr1_desk/lightgaussian/,MonoGS-PW2-ve/results/offline_fr1_desk_lightgs_n16000,not recorded,NVIDIA GeForce RTX 3050 Ti Laptop GPU,yes
+tum efficiency,MonoGS,fr2_xyz,lightgaussian,16000,raw/monogs/fr2_xyz/lightgaussian/,MonoGS-PW2-ve/reports/gs-20261226-0308/raw/partial/fr2_xyz__lightgs_n16000__s0/run,4d71990,NVIDIA L4,yes
+tum efficiency,MonoGS,fr3_office,lightgaussian,16000,raw/monogs/fr3_office/lightgaussian/,MonoGS-PW2-ve/reports/gs-20261226-0308/raw/partial/fr3_office__lightgs_n16000__s0/run,4d71990,NVIDIA L4,yes
+scannet efficiency,MonoGS,scene0000_00,lightgaussian,30000,raw/monogs/scene0000_00/lightgaussian/,MonoGS-PW2-ve/reports/ada-offline-scannet/raw/batch/scene0000_00__lightgs_n30000__s0/run,a05baab,NVIDIA RTX 2000 Ada Generation,no
+scannet,MonoGS,scene0059_00,lightgaussian,30000,raw/monogs/scene0059_00/lightgaussian/,MonoGS-PW2-ve/reports/ada-offline-scannet/raw/batch/scene0059_00__lightgs_n30000__s0/run,a05baab,NVIDIA RTX 2000 Ada Generation,no
+scannet,MonoGS,scene0106_00,lightgaussian,30000,raw/monogs/scene0106_00/lightgaussian/,MonoGS-PW2-ve/results/offline_scene0106_00_lightgs_n30000,not recorded,NVIDIA GeForce RTX 3050 Ti Laptop GPU,yes
+scannet,MonoGS,scene0169_00,lightgaussian,30000,raw/monogs/scene0169_00/lightgaussian/,MonoGS-PW2-ve/reports/ada-offline-scannet/raw/batch/scene0169_00__lightgs_n30000__s0/run,a05baab,NVIDIA RTX 2000 Ada Generation,no
+scannet,MonoGS,scene0181_00,lightgaussian,30000,raw/monogs/scene0181_00/lightgaussian/,MonoGS-PW2-ve/reports/ada-offline-scannet/raw/batch/scene0181_00__lightgs_n30000__s0/run,a05baab,NVIDIA RTX 2000 Ada Generation,no
+scannet,MonoGS,scene0207_00,lightgaussian,30000,raw/monogs/scene0207_00/lightgaussian/,MonoGS-PW2-ve/reports/ada-offline-scannet/raw/batch/scene0207_00__lightgs_n30000__s0/run,a05baab,NVIDIA RTX 2000 Ada Generation,no
+tum,MonoGS,fr1_desk,pup,16000,raw/monogs/fr1_desk/pup/,MonoGS-PW2-ve/results/offline_fr1_desk_pup_n16000,not recorded,NVIDIA GeForce RTX 3050 Ti Laptop GPU,yes
+tum,MonoGS,fr2_xyz,pup,16000,raw/monogs/fr2_xyz/pup/,MonoGS-PW2-ve/reports/gs-20261226-0308/raw/partial/fr2_xyz__pup_n16000__s0/run,4d71990,NVIDIA L4,yes
+tum,MonoGS,fr3_office,pup,16000,raw/monogs/fr3_office/pup/,MonoGS-PW2-ve/reports/gs-20261226-0308/raw/partial/fr3_office__pup_n16000__s0/run,4d71990,NVIDIA L4,yes
+scannet,MonoGS,scene0000_00,pup,30000,raw/monogs/scene0000_00/pup/,MonoGS-PW2-ve/reports/ada-offline-scannet/raw/batch/scene0000_00__pup_n30000__s0/run,a05baab,NVIDIA RTX 2000 Ada Generation,no
+scannet,MonoGS,scene0059_00,pup,30000,raw/monogs/scene0059_00/pup/,MonoGS-PW2-ve/reports/ada-offline-scannet/raw/batch/scene0059_00__pup_n30000__s0/run,a05baab,NVIDIA RTX 2000 Ada Generation,no
+scannet,MonoGS,scene0106_00,pup,30000,raw/monogs/scene0106_00/pup/,MonoGS-PW2-ve/results/offline_scene0106_00_pup_n30000,not recorded,NVIDIA GeForce RTX 3050 Ti Laptop GPU,yes
+scannet,MonoGS,scene0169_00,pup,30000,raw/monogs/scene0169_00/pup/,MonoGS-PW2-ve/reports/ada-offline-scannet/raw/batch/scene0169_00__pup_n30000__s0/run,a05baab,NVIDIA RTX 2000 Ada Generation,no
+scannet,MonoGS,scene0181_00,pup,30000,raw/monogs/scene0181_00/pup/,MonoGS-PW2-ve/reports/ada-offline-scannet/raw/batch/scene0181_00__pup_n30000__s0/run,a05baab,NVIDIA RTX 2000 Ada Generation,no
+scannet,MonoGS,scene0207_00,pup,30000,raw/monogs/scene0207_00/pup/,MonoGS-PW2-ve/reports/ada-offline-scannet/raw/batch/scene0207_00__pup_n30000__s0/run,a05baab,NVIDIA RTX 2000 Ada Generation,no
+tum ablation,MonoGS,fr1_desk,capasplat,16000,raw/monogs/fr1_desk/capasplat/,MonoGS-PW2-ve/reports/gs-20261221-1625/raw/batch/fr1_desk__natve_n16000__s0/run,80cc2a4,NVIDIA L4,yes
+tum efficiency,MonoGS,fr2_xyz,capasplat,16000,raw/monogs/fr2_xyz/capasplat/,MonoGS-PW2-ve/reports/gs-20261226-0308/raw/partial/fr2_xyz__natve_n16000__s0/run,4d71990,NVIDIA L4,yes
+tum efficiency,MonoGS,fr3_office,capasplat,16000,raw/monogs/fr3_office/capasplat/,MonoGS-PW2-ve/reports/gs-20261221-1625/raw/batch/fr3_office__natve_n16000__s0/run,80cc2a4,NVIDIA L4,yes
+scannet efficiency,MonoGS,scene0000_00,capasplat,30000,raw/monogs/scene0000_00/capasplat/,MonoGS-PW2-ve/reports/sn_from_ada/scene0000_00__natve_n30000__s0/run,80cc2a4,NVIDIA RTX 2000 Ada Generation,no
+scannet,MonoGS,scene0059_00,capasplat,30000,raw/monogs/scene0059_00/capasplat/,MonoGS-PW2-ve/reports/ada-natve-scannet/raw/batch/scene0059_00__natve_n30000__s0/run,80cc2a4,NVIDIA RTX 2000 Ada Generation,no
+scannet,MonoGS,scene0106_00,capasplat,30000,raw/monogs/scene0106_00/capasplat/,MonoGS-PW2-ve/reports/ada-natve-scannet/raw/batch/scene0106_00__natve_n30000__s0/run,80cc2a4,NVIDIA RTX 2000 Ada Generation,no
+scannet,MonoGS,scene0169_00,capasplat,30000,raw/monogs/scene0169_00/capasplat/,MonoGS-PW2-ve/reports/ada-natve-scannet/raw/batch/scene0169_00__natve_n30000__s0/run,80cc2a4,NVIDIA RTX 2000 Ada Generation,no
+scannet,MonoGS,scene0181_00,capasplat,30000,raw/monogs/scene0181_00/capasplat/,MonoGS-PW2-ve/reports/sn_from_ada/scene0181_00__natve_n30000__s0/run,80cc2a4,NVIDIA RTX 2000 Ada Generation,no
+scannet,MonoGS,scene0207_00,capasplat,30000,raw/monogs/scene0207_00/capasplat/,MonoGS-PW2-ve/reports/sn_from_ada/scene0207_00__natve_n30000__s0/run,80cc2a4,NVIDIA RTX 2000 Ada Generation,no
+ablation,MonoGS,fr1_desk,cap,16000,raw/monogs/fr1_desk/cap/,MonoGS-PW2-ve/reports/gs-20261221-1625/raw/batch/fr1_desk__abl16k_0_base__s0/run,80cc2a4,NVIDIA L4,
+ablation,MonoGS,fr1_desk,cap_dc,16000,raw/monogs/fr1_desk/cap_dc/,MonoGS-PW2-ve/reports/gs-20261221-1625/raw/batch/fr1_desk__abl16k_1_adc__s0/run,80cc2a4,NVIDIA L4,
+ablation,MonoGS,fr1_desk,cap_dc_v,16000,raw/monogs/fr1_desk/cap_dc_v/,MonoGS-PW2-ve/reports/gs-20261221-1625/raw/batch/fr1_desk__abl16k_2_k1__s0/run,80cc2a4,NVIDIA L4,
+ablation,MonoGS,fr1_desk,cap_dc_v_a,16000,raw/monogs/fr1_desk/cap_dc_v_a/,MonoGS-PW2-ve/reports/gs-20261221-1625/raw/batch/fr1_desk__abl16k_3_larch__s0/run,80cc2a4,NVIDIA L4,
+splatam,SplaTAM,freiburg1_desk,base,,raw/splatam/freiburg1_desk/base/,SplaTAM-A/reports/gs-20261206-1900/raw/repo/experiments/alloc/l4_fr1_b0,cbea82e,NVIDIA L4,
+splatam,SplaTAM,freiburg3_long_office_household,base,,raw/splatam/freiburg3_long_office_household/base/,SplaTAM-A-ve/reports/gs-20261223-0836/raw/repo/experiments/alloc/l4_fr3_b0,29aba07,NVIDIA L4,
+splatam,SplaTAM,scene0059_00,base,,raw/splatam/scene0059_00/base/,SplaTAM-A-ve/reports/gpu_ada_k1only/sn0059_b0,c7cf8d1,NVIDIA RTX 2000 Ada Generation,
+splatam,SplaTAM,scene0207_00,base,,raw/splatam/scene0207_00/base/,SplaTAM-A-ve/reports/gpu_ada_k1only/sn0207_b0,c7cf8d1,NVIDIA RTX 2000 Ada Generation,
+splatam,SplaTAM,freiburg1_desk,capasplat,500000,raw/splatam/freiburg1_desk/capasplat/,SplaTAM-A-ve/reports/gpu_ada_k1only/ada_fr1_natve_500k,3bd5240,NVIDIA RTX 2000 Ada Generation,
+splatam,SplaTAM,freiburg3_long_office_household,capasplat,500000,raw/splatam/freiburg3_long_office_household/capasplat/,SplaTAM-A-ve/reports/gs-20261222-2232/raw/repo/experiments/alloc/l4_fr3_natve_500k,29aba07,NVIDIA L4,
+splatam,SplaTAM,scene0059_00,capasplat,1200000,raw/splatam/scene0059_00/capasplat/,SplaTAM-A-ve/reports/gpu_ada_k1only/sn0059_natve_1p2m_k1only,c7cf8d1,NVIDIA RTX 2000 Ada Generation,
+splatam,SplaTAM,scene0207_00,capasplat,1200000,raw/splatam/scene0207_00/capasplat/,SplaTAM-A-ve/reports/gpu_ada_k1only/sn0207_natve_1p2m_k1only,c7cf8d1,NVIDIA RTX 2000 Ada Generation,

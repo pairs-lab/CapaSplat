@@ -1,0 +1,18 @@
+# Intrinsics: intrinsic_depth of the .sens file, principal point shifted by the 10 px crop.
+inherit_from: "../../configs/monogs/scannet/base.yaml"
+Dataset:
+  dataset_path: "datasets/scannet/scene0169_00"
+  Calibration:
+    fx: 574.540771
+    fy: 577.583740
+    cx: 312.522827
+    cy: 228.558853
+    k1: 0.0
+    k2: 0.0
+    p1: 0.0
+    p2: 0.0
+    k3: 0.0
+    distorted: False
+    width: 620
+    height: 460
+    depth_scale: 1000.0

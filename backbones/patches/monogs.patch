@@ -1,0 +1,793 @@
+diff --git a/gaussian_splatting/scene/gaussian_model.py b/gaussian_splatting/scene/gaussian_model.py
+index b1c0303..5e8ca4b 100644
+--- a/gaussian_splatting/scene/gaussian_model.py
++++ b/gaussian_splatting/scene/gaussian_model.py
+@@ -48,6 +48,17 @@ class GaussianModel:
+         self.unique_kfIDs = torch.empty(0).int()
+         self.n_obs = torch.empty(0).int()
+ 
++        # CapaSplat: per-Gaussian state, kept aligned with _xyz by every edit of the map
++        self.kf_count = 0  # keyframes processed by the backend
++        self.birth_kf = torch.empty(0).int()  # kf_count when created; clones and splits inherit it
++        self.ever_vis = torch.empty(0, dtype=torch.bool)  # rendered at least once at a cleanup
++        self.cap_born = torch.empty(0, dtype=torch.bool)  # created while the capacity was reached
++        self.archive_slots = torch.zeros((0, 0))  # largest contributions to past keyframes
++        self.capacity = 0  # N_max, 0 = no limit
++        self.lifecycle = False  # density control that depends on the age of a Gaussian
++        self.clone_age = 2
++        self.mature_opacity = 0.1
++
+         self.optimizer = None
+ 
+         self.scaling_activation = torch.exp
+@@ -138,7 +149,11 @@ class GaussianModel:
+         point_size = self.config["Dataset"]["point_size"]
+         if "adaptive_pointsize" in self.config["Dataset"]:
+             if self.config["Dataset"]["adaptive_pointsize"]:
+-                point_size = min(0.05, point_size * np.median(depth))
++                median = np.median(depth)
++                if median <= 0:  # most pixels without depth
++                    valid = np.asarray(depth)[np.asarray(depth) > 0]
++                    median = np.median(valid) if valid.size else 1.0
++                point_size = max(1e-6, min(0.05, point_size * float(median)))
+         rgbd = o3d.geometry.RGBDImage.create_from_color_and_depth(
+             rgb,
+             depth,
+@@ -164,6 +179,8 @@ class GaussianModel:
+         pcd_tmp = pcd_tmp.random_down_sample(1.0 / downsample_factor)
+         new_xyz = np.asarray(pcd_tmp.points)
+         new_rgb = np.asarray(pcd_tmp.colors)
++        if new_xyz.shape[0] == 0:
++            return None, None, None, None, None
+ 
+         pcd = BasicPointCloud(
+             points=new_xyz, colors=new_rgb, normals=np.zeros((new_xyz.shape[0], 3))
+@@ -206,7 +223,14 @@ class GaussianModel:
+         self.spatial_lr_scale = spatial_lr_scale
+ 
+     def extend_from_pcd(
+-        self, fused_point_cloud, features, scales, rots, opacities, kf_id
++        self,
++        fused_point_cloud,
++        features,
++        scales,
++        rots,
++        opacities,
++        kf_id,
++        cap_born=False,
+     ):
+         new_xyz = nn.Parameter(fused_point_cloud.requires_grad_(True))
+         new_features_dc = nn.Parameter(
+@@ -230,6 +254,7 @@ class GaussianModel:
+             new_rotation,
+             new_kf_ids=new_unique_kfIDs,
+             new_n_obs=new_n_obs,
++            new_state=self._new_state(new_xyz.shape[0], cap_born),
+         )
+ 
+     def extend_from_pcd_seq(
+@@ -238,6 +263,8 @@ class GaussianModel:
+         fused_point_cloud, features, scales, rots, opacities = (
+             self.create_pcd_from_image(cam_info, init, scale=scale, depthmap=depthmap)
+         )
++        if fused_point_cloud is None:
++            return
+         self.extend_from_pcd(
+             fused_point_cloud, features, scales, rots, opacities, kf_id
+         )
+@@ -519,6 +546,12 @@ class GaussianModel:
+         self.max_radii2D = self.max_radii2D[valid_points_mask]
+         self.unique_kfIDs = self.unique_kfIDs[valid_points_mask.cpu()]
+         self.n_obs = self.n_obs[valid_points_mask.cpu()]
++        self.birth_kf = self.birth_kf[valid_points_mask.cpu()]
++        self.ever_vis = self.ever_vis[valid_points_mask.cpu()]
++        self.cap_born = self.cap_born[valid_points_mask.cpu()]
++        self.archive_slots = self.archive_slots.to(valid_points_mask.device)[
++            valid_points_mask
++        ]
+ 
+     def cat_tensors_to_optimizer(self, tensors_dict):
+         optimizable_tensors = {}
+@@ -564,6 +597,7 @@ class GaussianModel:
+         new_rotation,
+         new_kf_ids=None,
+         new_n_obs=None,
++        new_state=None,
+     ):
+         d = {
+             "xyz": new_xyz,
+@@ -589,9 +623,52 @@ class GaussianModel:
+             self.unique_kfIDs = torch.cat((self.unique_kfIDs, new_kf_ids)).int()
+         if new_n_obs is not None:
+             self.n_obs = torch.cat((self.n_obs, new_n_obs)).int()
++        birth_kf, ever_vis, cap_born, slots = new_state
++        self.birth_kf = torch.cat((self.birth_kf, birth_kf)).int()
++        self.ever_vis = torch.cat((self.ever_vis, ever_vis))
++        self.cap_born = torch.cat((self.cap_born, cap_born))
++        self.archive_slots = torch.cat((self.archive_slots.to(slots.device), slots))
++
++    def enable_capacity(self, cfg):
++        self.capacity = int(cfg["capacity"])
++        self.lifecycle = True
++        self.clone_age = int(cfg["clone_age"])
++        self.mature_opacity = float(cfg["mature_opacity"])
++        self.archive_slots = torch.zeros((0, int(cfg["archive_topk"])))
++
++    def _new_state(self, n, cap_born=False):
++        return (
++            torch.full((n,), int(self.kf_count)).int(),
++            torch.zeros(n, dtype=torch.bool),
++            torch.full((n,), bool(cap_born), dtype=torch.bool),
++            torch.zeros((n, self.archive_slots.shape[1]), device="cuda"),
++        )
++
++    def _child_state(self, mask, repeat=1, share=0.0):
++        """State of clones and splits: that of the parent, with `share` of its archive."""
++        m = mask.cpu()
++        return (
++            self.birth_kf[m].repeat(repeat),
++            self.ever_vis[m].repeat(repeat),
++            self.cap_born[m].repeat(repeat),
++            share * self.archive_slots[mask].repeat(repeat, 1),
++        )
++
++    @property
++    def archive(self):
++        return self.archive_slots.sum(1)
++
++    def archive_insert(self, v):
++        """v (N,): contribution to a keyframe that leaves the window. It replaces the smallest slot when it is larger."""
++        v = v.to(self.archive_slots.dtype)
++        low, col = self.archive_slots.min(dim=1)
++        rows = torch.nonzero(v > low).squeeze(1)
++        self.archive_slots[rows, col[rows]] = v[rows]
+ 
+     def densify_and_split(self, grads, grad_threshold, scene_extent, N=2):
+         n_init_points = self.get_xyz.shape[0]
++        if self.capacity > 0 and n_init_points >= self.capacity:
++            return
+         # Extract points that satisfy the gradient condition
+         padded_grad = torch.zeros((n_init_points), device="cuda")
+         padded_grad[: grads.shape[0]] = grads.squeeze()
+@@ -629,6 +706,7 @@ class GaussianModel:
+             new_rotation,
+             new_kf_ids=new_kf_id,
+             new_n_obs=new_n_obs,
++            new_state=self._child_state(selected_pts_mask, N, 1.0 / N),
+         )
+ 
+         prune_filter = torch.cat(
+@@ -641,6 +719,8 @@ class GaussianModel:
+         self.prune_points(prune_filter)
+ 
+     def densify_and_clone(self, grads, grad_threshold, scene_extent):
++        if self.capacity > 0 and self.get_xyz.shape[0] >= self.capacity:
++            return
+         # Extract points that satisfy the gradient condition
+         selected_pts_mask = torch.where(
+             torch.norm(grads, dim=-1) >= grad_threshold, True, False
+@@ -650,6 +730,11 @@ class GaussianModel:
+             torch.max(self.get_scaling, dim=1).values
+             <= self.percent_dense * scene_extent,
+         )
++        if self.lifecycle:
++            age = self.kf_count - self.birth_kf.to(selected_pts_mask.device)
++            selected_pts_mask = torch.logical_and(
++                selected_pts_mask, age < self.clone_age
++            )
+ 
+         new_xyz = self._xyz[selected_pts_mask]
+         new_features_dc = self._features_dc[selected_pts_mask]
+@@ -669,7 +754,26 @@ class GaussianModel:
+             new_rotation,
+             new_kf_ids=new_kf_id,
+             new_n_obs=new_n_obs,
+-        )
++            new_state=self._child_state(selected_pts_mask),
++        )
++
++    def _lifecycle_prune_mask(self, min_opacity, extent, max_screen_size):
++        """Young Gaussians follow the rules of MonoGS. Older ones, and those created while the capacity was reached, are
++        removed only below mature_opacity or when they are too large in the scene."""
++        opacity = self.get_opacity.squeeze(-1)
++        n = opacity.shape[0]
++        broken = torch.zeros(n, dtype=torch.bool, device=opacity.device)
++        for p in (self._xyz, self._scaling, self._rotation, self._opacity, self._features_dc):
++            broken |= ~torch.isfinite(p).reshape(n, -1).all(dim=1)
++        young = (opacity < min_opacity) | broken
++        mature = (opacity < self.mature_opacity) | broken
++        if max_screen_size:
++            large = self.get_scaling.max(dim=1).values > 0.1 * extent
++            young = young | large | (self.max_radii2D > max_screen_size)
++            mature = mature | large
++        age = self.kf_count - self.birth_kf.to(opacity.device)
++        is_mature = (age >= self.clone_age) | self.cap_born.to(opacity.device)
++        return torch.where(is_mature, mature, young)
+ 
+     def densify_and_prune(self, max_grad, min_opacity, extent, max_screen_size):
+         grads = self.xyz_gradient_accum / self.denom
+@@ -678,14 +782,19 @@ class GaussianModel:
+         self.densify_and_clone(grads, max_grad, extent)
+         self.densify_and_split(grads, max_grad, extent)
+ 
+-        prune_mask = (self.get_opacity < min_opacity).squeeze()
+-        if max_screen_size:
+-            big_points_vs = self.max_radii2D > max_screen_size
+-            big_points_ws = self.get_scaling.max(dim=1).values > 0.1 * extent
+-
+-            prune_mask = torch.logical_or(
+-                torch.logical_or(prune_mask, big_points_vs), big_points_ws
++        if self.lifecycle:
++            prune_mask = self._lifecycle_prune_mask(
++                min_opacity, extent, max_screen_size
+             )
++        else:
++            prune_mask = (self.get_opacity < min_opacity).squeeze()
++            if max_screen_size:
++                big_points_vs = self.max_radii2D > max_screen_size
++                big_points_ws = self.get_scaling.max(dim=1).values > 0.1 * extent
++
++                prune_mask = torch.logical_or(
++                    torch.logical_or(prune_mask, big_points_vs), big_points_ws
++                )
+         self.prune_points(prune_mask)
+ 
+     def add_densification_stats(self, viewspace_point_tensor, update_filter):
+diff --git a/slam.py b/slam.py
+index 5f6ecc3..596673a 100644
+--- a/slam.py
++++ b/slam.py
+@@ -10,9 +10,18 @@ import yaml
+ from munch import munchify
+ 
+ import wandb
++from capasplat.monogs.runtime import (
++    LoopClock,
++    add_arguments,
++    configure,
++    map_metrics,
++    seed_process,
++    select_frames,
++    write_run,
++)
+ from gaussian_splatting.scene.gaussian_model import GaussianModel
+ from gaussian_splatting.utils.system_utils import mkdir_p
+-from gui import gui_utils, slam_gui
++from gui import gui_utils
+ from utils.config_utils import load_config
+ from utils.dataset import load_dataset
+ from utils.eval_utils import eval_ate, eval_rendering, save_gaussians
+@@ -55,6 +64,7 @@ class SLAM:
+         self.dataset = load_dataset(
+             model_params, model_params.source_path, config=config
+         )
++        select_frames(self.dataset, config)
+ 
+         self.gaussians.training_setup(opt_params)
+         bg_color = [0, 0, 0]
+@@ -102,12 +112,16 @@ class SLAM:
+ 
+         backend_process = mp.Process(target=self.backend.run)
+         if self.use_gui:
++            from gui import slam_gui  # needs OpenGL
++
+             gui_process = mp.Process(target=slam_gui.run, args=(self.params_gui,))
+             gui_process.start()
+             time.sleep(5)
+ 
+         backend_process.start()
++        clock = LoopClock()
+         self.frontend.run()
++        loop_s = clock.seconds()
+         backend_queue.put(["pause"])
+ 
+         end.record()
+@@ -117,6 +131,14 @@ class SLAM:
+         FPS = N_frames / (start.elapsed_time(end) * 0.001)
+         Log("Total time", start.elapsed_time(end) * 0.001, tag="Eval")
+         Log("Total FPS", N_frames / (start.elapsed_time(end) * 0.001), tag="Eval")
++        if save_dir is not None:
++            write_run(
++                self.frontend,
++                self.dataset,
++                save_dir,
++                start.elapsed_time(end) * 0.001,
++                loop_s,
++            )
+ 
+         if self.eval_rendering:
+             self.gaussians = self.frontend.gaussians
+@@ -151,40 +173,64 @@ class SLAM:
+                 FPS,
+             )
+ 
+-            # re-used the frontend queue to retrive the gaussians from the backend.
+-            while not frontend_queue.empty():
+-                frontend_queue.get()
+-            backend_queue.put(["color_refinement"])
+-            while True:
+-                if frontend_queue.empty():
+-                    time.sleep(0.01)
+-                    continue
+-                data = frontend_queue.get()
+-                if data[0] == "sync_backend" and frontend_queue.empty():
+-                    gaussians = data[1]
+-                    self.gaussians = gaussians
+-                    break
+-
+-            rendering_result = eval_rendering(
++            map_metrics(
+                 self.frontend.cameras,
+                 self.gaussians,
+                 self.dataset,
+                 self.save_dir,
+                 self.pipeline_params,
+                 self.background,
+-                kf_indices=kf_indices,
+-                iteration="after_opt",
+-            )
+-            metrics_table.add_data(
+-                "After",
+-                rendering_result["mean_psnr"],
+-                rendering_result["mean_ssim"],
+-                rendering_result["mean_lpips"],
+-                ATE,
+-                FPS,
++                kf_indices,
+             )
++            if int(self.config["Results"].get("refine_iters", 26000)) > 0:
++                # the refined map overwrites point_cloud/final: keep the map of SLAM
++                self.gaussians.save_ply(
++                    os.path.join(self.save_dir, "point_cloud/online/point_cloud.ply")
++                )
++                # re-used the frontend queue to retrive the gaussians from the backend.
++                while not frontend_queue.empty():
++                    frontend_queue.get()
++                backend_queue.put(["color_refinement"])
++                while True:
++                    if frontend_queue.empty():
++                        time.sleep(0.01)
++                        continue
++                    data = frontend_queue.get()
++                    if data[0] == "sync_backend" and frontend_queue.empty():
++                        gaussians = data[1]
++                        self.gaussians = gaussians
++                        break
++
++                rendering_result = eval_rendering(
++                    self.frontend.cameras,
++                    self.gaussians,
++                    self.dataset,
++                    self.save_dir,
++                    self.pipeline_params,
++                    self.background,
++                    kf_indices=kf_indices,
++                    iteration="after_opt",
++                )
++                metrics_table.add_data(
++                    "After",
++                    rendering_result["mean_psnr"],
++                    rendering_result["mean_ssim"],
++                    rendering_result["mean_lpips"],
++                    ATE,
++                    FPS,
++                )
++                save_gaussians(self.gaussians, self.save_dir, "final_after_opt", final=True)
++                map_metrics(
++                    self.frontend.cameras,
++                    self.gaussians,
++                    self.dataset,
++                    self.save_dir,
++                    self.pipeline_params,
++                    self.background,
++                    kf_indices,
++                    tag="_after_opt",
++                )
+             wandb.log({"Metrics": metrics_table})
+-            save_gaussians(self.gaussians, self.save_dir, "final_after_opt", final=True)
+ 
+         backend_queue.put(["stop"])
+         backend_process.join()
+@@ -203,6 +249,7 @@ if __name__ == "__main__":
+     parser = ArgumentParser(description="Training script parameters")
+     parser.add_argument("--config", type=str)
+     parser.add_argument("--eval", action="store_true")
++    add_arguments(parser)
+ 
+     args = parser.parse_args(sys.argv[1:])
+ 
+@@ -212,6 +259,8 @@ if __name__ == "__main__":
+         config = yaml.safe_load(yml)
+ 
+     config = load_config(args.config)
++    configure(config, args)
++    seed_process(args.seed)
+     save_dir = None
+ 
+     if args.eval:
+@@ -233,6 +282,8 @@ if __name__ == "__main__":
+         save_dir = os.path.join(
+             config["Results"]["save_dir"], path[-3] + "_" + path[-2], current_datetime
+         )
++        if args.save_dir is not None:
++            save_dir = os.path.abspath(args.save_dir)
+         tmp = args.config
+         tmp = tmp.split(".")[0]
+         config["Results"]["save_dir"] = save_dir
+diff --git a/utils/dataset.py b/utils/dataset.py
+index 47e33f0..d2bdeb4 100644
+--- a/utils/dataset.py
++++ b/utils/dataset.py
+@@ -33,7 +33,8 @@ class ReplicaParser:
+         for i in range(self.n_img):
+             line = lines[i]
+             pose = np.array(list(map(float, line.split()))).reshape(4, 4)
+-            pose = np.linalg.inv(pose)
++            # ScanNet has frames without a valid pose: NaN here, skipped by the ATE
++            pose = np.linalg.inv(pose) if np.all(np.isfinite(pose)) else np.full((4, 4), np.nan)
+             self.poses.append(pose)
+             frame = {
+                 "file_path": self.color_paths[i],
+@@ -52,7 +53,7 @@ class TUMParser:
+         self.n_img = len(self.color_paths)
+ 
+     def parse_list(self, filepath, skiprows=0):
+-        data = np.loadtxt(filepath, delimiter=" ", dtype=np.unicode_, skiprows=skiprows)
++        data = np.loadtxt(filepath, delimiter=" ", dtype=np.str_, skiprows=skiprows)  # np.unicode_ removed in NumPy 2
+         return data
+ 
+     def associate_frames(self, tstamp_image, tstamp_depth, tstamp_pose, max_dt=0.08):
+diff --git a/utils/eval_utils.py b/utils/eval_utils.py
+index cf5a6b5..ed92b04 100644
+--- a/utils/eval_utils.py
++++ b/utils/eval_utils.py
+@@ -3,15 +3,21 @@ import os
+ 
+ import cv2
+ import evo
++import matplotlib
+ import numpy as np
+ import torch
+-from evo.core import metrics, trajectory
+-from evo.core.metrics import PoseRelation, Unit
+-from evo.core.trajectory import PosePath3D, PoseTrajectory3D
+-from evo.tools import plot
+-from evo.tools.plot import PlotMode
+-from evo.tools.settings import SETTINGS
+-from matplotlib import pyplot as plt
++
++# headless plots: evo selects the backend of its own settings file, and TkAgg can abort the mapping process
++matplotlib.use("Agg")
++from evo.tools.settings import SETTINGS  # noqa: E402
++
++SETTINGS.plot_backend = "Agg"
++from evo.core import metrics, trajectory  # noqa: E402
++from evo.core.metrics import PoseRelation, Unit  # noqa: E402
++from evo.core.trajectory import PosePath3D, PoseTrajectory3D  # noqa: E402
++from evo.tools import plot  # noqa: E402
++from evo.tools.plot import PlotMode  # noqa: E402
++from matplotlib import pyplot as plt  # noqa: E402
+ from torchmetrics.image.lpip import LearnedPerceptualImagePatchSimilarity
+ 
+ import wandb
+@@ -46,21 +52,26 @@ def evaluate_evo(poses_gt, poses_est, plot_dir, label, monocular=False):
+     ) as f:
+         json.dump(ape_stats, f, indent=4)
+ 
+-    plot_mode = evo.tools.plot.PlotMode.xy
+-    fig = plt.figure()
+-    ax = evo.tools.plot.prepare_axis(fig, plot_mode)
+-    ax.set_title(f"ATE RMSE: {ape_stat}")
+-    evo.tools.plot.traj(ax, plot_mode, traj_ref, "--", "gray", "gt")
+-    evo.tools.plot.traj_colormap(
+-        ax,
+-        traj_est_aligned,
+-        ape_metric.error,
+-        plot_mode,
+-        min_map=ape_stats["min"],
+-        max_map=ape_stats["max"],
+-    )
+-    ax.legend()
+-    plt.savefig(os.path.join(plot_dir, "evo_2dplot_{}.png".format(str(label))), dpi=90)
++    # evo 1.11 fails here with matplotlib >= 3.6; the ATE is already computed, so only the plot is skipped
++    try:
++        plot_mode = evo.tools.plot.PlotMode.xy
++        fig = plt.figure()
++        ax = evo.tools.plot.prepare_axis(fig, plot_mode)
++        ax.set_title(f"ATE RMSE: {ape_stat}")
++        evo.tools.plot.traj(ax, plot_mode, traj_ref, "--", "gray", "gt")
++        evo.tools.plot.traj_colormap(
++            ax,
++            traj_est_aligned,
++            ape_metric.error,
++            plot_mode,
++            min_map=ape_stats["min"],
++            max_map=ape_stats["max"],
++        )
++        ax.legend()
++        plt.savefig(os.path.join(plot_dir, "evo_2dplot_{}.png".format(str(label))), dpi=90)
++    except Exception as e:  # noqa: BLE001
++        Log(f"evo plot skipped: {e}", tag="Eval")
++    plt.close("all")
+ 
+     return ape_stat
+ 
+@@ -80,7 +91,9 @@ def eval_ate(frames, kf_ids, save_dir, iterations, final=False, monocular=False)
+     for kf_id in kf_ids:
+         kf = frames[kf_id]
+         pose_est = np.linalg.inv(gen_pose_matrix(kf.R, kf.T))
+-        pose_gt = np.linalg.inv(gen_pose_matrix(kf.R_gt, kf.T_gt))
++        pose_gt = np.linalg.inv(gen_pose_matrix(kf.R_gt, kf.T_gt)) if torch.isfinite(kf.T_gt).all() and torch.isfinite(kf.R_gt).all() else None
++        if pose_gt is None:  # ScanNet frame without a valid pose
++            continue
+ 
+         trj_id.append(frames[kf_id].uid)
+         trj_est.append(pose_est.tolist())
+@@ -130,9 +143,12 @@ def eval_rendering(
+     cal_lpips = LearnedPerceptualImagePatchSimilarity(
+         net_type="alex", normalize=True
+     ).to("cuda")
++    # mean_* excludes keyframes (MonoGS protocol). mean_*_fixed uses every fifth frame, keyframes included, so the frame
++    # set does not depend on the keyframes of the run.
++    kf_set = set(int(k) for k in kf_indices)
++    per_frame = []
+     for idx in range(0, end_idx, interval):
+-        if idx in kf_indices:
+-            continue
++        is_kf = idx in kf_set
+         saved_frame_idx.append(idx)
+         frame = frames[idx]
+         gt_image, _, _ = dataset[idx]
+@@ -140,21 +156,15 @@ def eval_rendering(
+         rendering = render(frame, gaussians, pipe, background)["render"]
+         image = torch.clamp(rendering, 0.0, 1.0)
+ 
+-        gt = (gt_image.cpu().numpy().transpose((1, 2, 0)) * 255).astype(np.uint8)
+-        pred = (image.detach().cpu().numpy().transpose((1, 2, 0)) * 255).astype(
+-            np.uint8
+-        )
+-        gt = cv2.cvtColor(gt, cv2.COLOR_BGR2RGB)
+-        pred = cv2.cvtColor(pred, cv2.COLOR_BGR2RGB)
+-        img_pred.append(pred)
+-        img_gt.append(gt)
+-
+         mask = gt_image > 0
+ 
+         psnr_score = psnr((image[mask]).unsqueeze(0), (gt_image[mask]).unsqueeze(0))
+         ssim_score = ssim((image).unsqueeze(0), (gt_image).unsqueeze(0))
+         lpips_score = cal_lpips((image).unsqueeze(0), (gt_image).unsqueeze(0))
+-
++        per_frame.append(dict(idx=idx, is_kf=is_kf, psnr=psnr_score.item(), ssim=ssim_score.item(),
++                              lpips=lpips_score.item()))
++        if is_kf:
++            continue
+         psnr_array.append(psnr_score.item())
+         ssim_array.append(ssim_score.item())
+         lpips_array.append(lpips_score.item())
+@@ -163,6 +173,11 @@ def eval_rendering(
+     output["mean_psnr"] = float(np.mean(psnr_array))
+     output["mean_ssim"] = float(np.mean(ssim_array))
+     output["mean_lpips"] = float(np.mean(lpips_array))
++    output["n_frames"] = len(psnr_array)
++    for k in ("psnr", "ssim", "lpips"):
++        output[f"mean_{k}_fixed"] = float(np.mean([r[k] for r in per_frame]))
++    output["n_frames_fixed"] = len(per_frame)
++    output["interval"] = interval
+ 
+     Log(
+         f'mean psnr: {output["mean_psnr"]}, ssim: {output["mean_ssim"]}, lpips: {output["mean_lpips"]}',
+@@ -177,6 +192,7 @@ def eval_rendering(
+         open(os.path.join(psnr_save_dir, "final_result.json"), "w", encoding="utf-8"),
+         indent=4,
+     )
++    json.dump(per_frame, open(os.path.join(psnr_save_dir, "per_frame.json"), "w", encoding="utf-8"), indent=0)
+     return output
+ 
+ 
+diff --git a/utils/slam_backend.py b/utils/slam_backend.py
+index 9a901e4..b03642a 100644
+--- a/utils/slam_backend.py
++++ b/utils/slam_backend.py
+@@ -1,3 +1,5 @@
++import json
++import os
+ import random
+ import time
+ 
+@@ -5,6 +7,7 @@ import torch
+ import torch.multiprocessing as mp
+ from tqdm import tqdm
+ 
++from capasplat.monogs.runtime import seed_process
+ from gaussian_splatting.gaussian_renderer import render
+ from gaussian_splatting.utils.loss_utils import l1_loss, ssim
+ from utils.logging_utils import Log
+@@ -37,6 +40,9 @@ class BackEnd(mp.Process):
+         self.current_window = []
+         self.initialized = not self.monocular
+         self.keyframe_optimizers = None
++        self.kf_count = 0
++        self.capa = None  # MonoGSCapacity, built in run()
++        self.n_peak = 0
+ 
+     def set_hyperparams(self):
+         self.save_results = self.config["Results"]["save_results"]
+@@ -63,6 +69,11 @@ class BackEnd(mp.Process):
+             if "single_thread" in self.config["Dataset"]
+             else False
+         )
++        self.refine_iters = int(self.config["Results"].get("refine_iters", 26000))
++        if "CapaSplat" in self.config:
++            if self.monocular or not self.single_thread:
++                raise ValueError("CapaSplat needs RGB-D input and Dataset.single_thread")
++            self.gaussians.enable_capacity(self.config["CapaSplat"])
+ 
+     def add_next_kf(self, frame_idx, viewpoint, init=False, scale=2.0, depth_map=None):
+         self.gaussians.extend_from_pcd_seq(
+@@ -71,6 +82,8 @@ class BackEnd(mp.Process):
+ 
+     def reset(self):
+         self.iteration_count = 0
++        self.kf_count = 0
++        self.gaussians.kf_count = 0
+         self.occ_aware_visibility = {}
+         self.viewpoints = {}
+         self.current_window = []
+@@ -139,6 +152,15 @@ class BackEnd(mp.Process):
+         Log("Initialized map")
+         return render_pkg
+ 
++    def write_summary(self, save_dir):
++        out = dict(
++            N_final=int(self.gaussians.get_xyz.shape[0]),
++            N_peak=int(self.n_peak),
++            peak_vram_backend_GB=torch.cuda.max_memory_allocated() / 1e9,
++        )
++        with open(os.path.join(save_dir, "backend_summary.json"), "w") as f:
++            json.dump(out, f, indent=1)
++
+     def map(self, current_window, prune=False, iters=1):
+         if len(current_window) == 0:
+             return
+@@ -153,7 +175,14 @@ class BackEnd(mp.Process):
+                 continue
+             random_viewpoint_stack.append(viewpoint)
+ 
+-        for _ in range(iters):
++        for map_iter in range(iters):
++            if (
++                self.capa is not None
++                and not prune
++                and iters >= 10
++                and map_iter == iters // 2
++            ):
++                self.capa.recycle(self, current_window)
+             self.iteration_count += 1
+             self.last_sent += 1
+ 
+@@ -297,8 +326,10 @@ class BackEnd(mp.Process):
+                     gaussian_split = True
+ 
+                 ## Opacity reset
+-                if (self.iteration_count % self.gaussian_reset) == 0 and (
+-                    not update_gaussian
++                if (
++                    (self.iteration_count % self.gaussian_reset) == 0
++                    and (not update_gaussian)
++                    and (self.capa is None or self.capa.cfg.opacity_reset)
+                 ):
+                     Log("Resetting the opacity of non-visible Gaussians")
+                     self.gaussians.reset_opacity_nonvisible(visibility_filter_acm)
+@@ -320,7 +351,7 @@ class BackEnd(mp.Process):
+     def color_refinement(self):
+         Log("Starting color refinement")
+ 
+-        iteration_total = 26000
++        iteration_total = self.refine_iters
+         for iteration in tqdm(range(1, iteration_total + 1)):
+             viewpoint_idx_stack = list(self.viewpoints.keys())
+             viewpoint_cam_idx = viewpoint_idx_stack.pop(
+@@ -365,6 +396,16 @@ class BackEnd(mp.Process):
+         self.frontend_queue.put(msg)
+ 
+     def run(self):
++        # a spawned process does not inherit the random state
++        seed_process(self.config["Run"]["seed"] + 1)
++        save_dir = self.config["Results"].get("save_dir")
++        kf_log = os.path.join(save_dir, "backend_kf.jsonl") if save_dir else None
++        if "CapaSplat" in self.config:
++            from capasplat import monogs
++
++            self.capa = monogs.build(self.config, self.background, save_dir)
++            Log(f"CapaSplat: {self.capa.cfg}")
++        summary_done = False
+         while True:
+             if self.backend_queue.empty():
+                 if self.pause:
+@@ -390,6 +431,9 @@ class BackEnd(mp.Process):
+                 elif data[0] == "unpause":
+                     self.pause = False
+                 elif data[0] == "color_refinement":
++                    if save_dir:  # peak memory of SLAM, without the refinement
++                        self.write_summary(save_dir)
++                        summary_done = True
+                     self.color_refinement()
+                     self.push_to_frontend()
+                 elif data[0] == "init":
+@@ -412,9 +456,19 @@ class BackEnd(mp.Process):
+                     current_window = data[3]
+                     depth_map = data[4]
+ 
++                    capa_ms = 0.0
++                    if self.capa is not None:
++                        capa_ms += self.capa.on_window_exit(self, current_window)
+                     self.viewpoints[cur_frame_idx] = viewpoint
+                     self.current_window = current_window
+-                    self.add_next_kf(cur_frame_idx, viewpoint, depth_map=depth_map)
++                    self.kf_count += 1
++                    self.gaussians.kf_count = self.kf_count
++                    if self.capa is not None:
++                        self.capa.insert_keyframe(
++                            self, cur_frame_idx, viewpoint, depth_map
++                        )
++                    else:
++                        self.add_next_kf(cur_frame_idx, viewpoint, depth_map=depth_map)
+ 
+                     opt_params = []
+                     frames_to_optimize = self.config["Training"]["pose_window"]
+@@ -470,11 +524,32 @@ class BackEnd(mp.Process):
+                         )
+                     self.keyframe_optimizers = torch.optim.Adam(opt_params)
+ 
++                    torch.cuda.synchronize()
++                    t0 = time.perf_counter()
+                     self.map(self.current_window, iters=iter_per_kf)
+                     self.map(self.current_window, prune=True)
++                    torch.cuda.synchronize()
++                    map_ms = 1000.0 * (time.perf_counter() - t0)
++                    self.n_peak = max(self.n_peak, self.gaussians.get_xyz.shape[0])
++                    if self.capa is not None:
++                        capa_ms += self.capa.on_keyframe(self, cur_frame_idx)
++                    if kf_log:
++                        row = dict(
++                            frame_idx=int(cur_frame_idx),
++                            kf_count=self.kf_count,
++                            N=int(self.gaussians.get_xyz.shape[0]),
++                            map_ms=map_ms,
++                            cleanup_ms=capa_ms,
++                            vram_alloc_MB=torch.cuda.memory_allocated() / 1e6,
++                            vram_peak_MB=torch.cuda.max_memory_allocated() / 1e6,
++                        )
++                        with open(kf_log, "a") as f:
++                            f.write(json.dumps(row) + "\n")
+                     self.push_to_frontend("keyframe")
+                 else:
+                     raise Exception("Unprocessed data", data)
++        if save_dir and not summary_done:
++            self.write_summary(save_dir)
+         while not self.backend_queue.empty():
+             self.backend_queue.get()
+         while not self.frontend_queue.empty():
+diff --git a/utils/slam_frontend.py b/utils/slam_frontend.py
+index 747d0f3..9aa7bcd 100644
+--- a/utils/slam_frontend.py
++++ b/utils/slam_frontend.py
+@@ -328,6 +328,7 @@ class FrontEnd(mp.Process):
+         projection_matrix = projection_matrix.to(device=self.device)
+         tic = torch.cuda.Event(enable_timing=True)
+         toc = torch.cuda.Event(enable_timing=True)
++        self.track_ms = []
+ 
+         while True:
+             if self.q_vis2main.empty():
+@@ -389,7 +390,10 @@ class FrontEnd(mp.Process):
+                 )
+ 
+                 # Tracking
++                t0 = time.perf_counter()
+                 render_pkg = self.tracking(cur_frame_idx, viewpoint)
++                torch.cuda.synchronize()
++                self.track_ms.append(1000 * (time.perf_counter() - t0))
+ 
+                 current_window_dict = {}
+                 current_window_dict[self.current_window[0]] = self.current_window[1:]

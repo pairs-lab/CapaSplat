@@ -1,0 +1,15 @@
+# ScanNet with the TUM RGB-D parameters of MonoGS (both use a real depth sensor). scripts/prepare_scannet.py writes the
+# Replica layout, so the dataset type is `replica`. Images: 640x480, 10 px cropped on every side.
+# Paths are relative to backbones/MonoGS, where slam.py runs.
+inherit_from: "configs/rgbd/tum/base_config.yaml"
+Training:
+  single_thread: True
+Dataset:
+  type: 'replica'
+  single_thread: True
+Results:
+  use_gui: False
+  save_results: True
+  eval_rendering: True
+  refine_iters: 0
+  use_wandb: False

@@ -1,0 +1,8 @@
+[submodule "backbones/MonoGS"]
+	path = backbones/MonoGS
+	url = https://github.com/muskie82/MonoGS.git
+	ignore = dirty
+[submodule "backbones/SplaTAM"]
+	path = backbones/SplaTAM
+	url = https://github.com/spla-tam/SplaTAM.git
+	ignore = dirty

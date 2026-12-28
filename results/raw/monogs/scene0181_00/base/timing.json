@@ -1,0 +1,17 @@
+{
+ "total_s": 6984.564,
+ "n_frames": 2349,
+ "n_kf": 262,
+ "frame_offset": 0,
+ "ms_track_mean": 933.3986659301542,
+ "ms_track_median": 973.0831155000033,
+ "n_tracked": 2348,
+ "max_orth_dev": 0.0018628327291854159,
+ "max_abs_det_minus_1": 0.0016073235636173688,
+ "repro": {
+  "seed": 0,
+  "range": null,
+  "method": "base",
+  "frame_offset": 0
+ }
+}

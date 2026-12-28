@@ -1,0 +1,24 @@
+{
+ "total_s": 8231.9035,
+ "n_frames": 5578,
+ "n_kf": 504,
+ "frame_offset": 0,
+ "ms_track_mean": 323.4559227282757,
+ "ms_track_median": 316.0105639981339,
+ "n_tracked": 5577,
+ "max_orth_dev": 0.003524311772045687,
+ "max_abs_det_minus_1": 0.003045019121414083,
+ "repro": {
+  "seed": 0,
+  "range": null,
+  "method": "v6_adc",
+  "frame_offset": 0,
+  "n_frames": 5578
+ },
+ "loop_wall_s": 8231.880695351007,
+ "loop_excluded_s": 20.787590399035253,
+ "total_runtime_s": 8211.093104951971,
+ "loop_eval_ate_s": 20.751517560041975,
+ "loop_save_gaussians_s": 0.0360728389932774,
+ "gpu_name": "NVIDIA RTX 2000 Ada Generation"
+}

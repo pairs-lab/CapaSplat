@@ -1,0 +1,11 @@
+{
+    "mean_psnr": 25.251834644053602,
+    "mean_ssim": 0.8766229550992105,
+    "mean_lpips": 0.25497682766015317,
+    "n_frames": 419,
+    "mean_psnr_fixed": 25.398961026181457,
+    "mean_ssim_fixed": 0.8784348742936248,
+    "mean_lpips_fixed": 0.2532303377825727,
+    "n_frames_fixed": 465,
+    "interval": 5
+}

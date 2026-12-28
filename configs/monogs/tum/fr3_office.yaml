@@ -1,0 +1,12 @@
+# Paths are relative to backbones/MonoGS, where slam.py runs.
+inherit_from: "configs/rgbd/tum/fr3_office.yaml"
+Training:
+  single_thread: True
+Dataset:
+  single_thread: True
+Results:
+  use_gui: False
+  save_results: True
+  eval_rendering: True
+  refine_iters: 0
+  use_wandb: False
