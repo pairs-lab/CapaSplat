@@ -1,6 +1,6 @@
 <p align="center">
 
-  <h1 align="center">CapaSplat: Capacity-Bounded 3D Gaussian Splatting SLAM<br>via Value-Error Recycling</h1>
+  <h1 align="center">CapaSplat: Capacity-Bounded 3D Gaussian Splatting SLAM via Value-Error Recycling</h1>
   <p align="center">
     <strong>Anonymous Authors</strong>
   </p>
